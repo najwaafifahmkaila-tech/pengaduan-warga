@@ -11,6 +11,15 @@ const MONGO_URL = process.env.MONGO_URL || 'mongodb://mongo:27017/pengaduan';
 const ADMIN_KEY = process.env.ADMIN_KEY || 'admin123';
 const UPLOAD_DIR = '/app/uploads';
 
+const KATEGORI = [
+  'Jalan Rusak',
+  'Sampah',
+  'Lampu Jalan Mati',
+  'Saluran Air Tersumbat',
+  'Fasilitas Umum Rusak',
+  'Lainnya'
+];
+
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 app.use(cors());
@@ -28,7 +37,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) cb(null, true);
     else cb(new Error('File harus berupa gambar'));
@@ -38,12 +47,9 @@ const upload = multer({
 // Skema data pengaduan
 const pengaduanSchema = new mongoose.Schema(
   {
-    judul: { type: String, required: true },
-    kategori: {
-      type: String,
-      enum: ['Jalan Rusak', 'Sampah', 'Lampu Jalan Mati', 'Lainnya'],
-      default: 'Lainnya'
-    },
+    nama: String,
+    judul: String,
+    kategori: { type: String, enum: KATEGORI, default: 'Lainnya' },
     lokasi: { type: String, required: true },
     deskripsi: { type: String, required: true },
     foto: String,
@@ -63,6 +69,14 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', database: mongoose.connection.readyState === 1 });
 });
 
+// Login admin
+app.post('/api/admin/login', (req, res) => {
+  if (req.body && req.body.password === ADMIN_KEY) {
+    return res.json({ ok: true });
+  }
+  res.status(401).json({ error: 'Password admin salah' });
+});
+
 // Ambil semua pengaduan
 app.get('/api/pengaduan', async (req, res) => {
   const data = await Pengaduan.find().sort({ createdAt: -1 });
@@ -71,12 +85,12 @@ app.get('/api/pengaduan', async (req, res) => {
 
 // Kirim pengaduan baru (dengan foto)
 app.post('/api/pengaduan', upload.single('foto'), async (req, res) => {
-  const { judul, kategori, lokasi, deskripsi } = req.body;
-  if (!judul || !lokasi || !deskripsi) {
-    return res.status(400).json({ error: 'Judul, lokasi, dan deskripsi wajib diisi' });
+  const { nama, kategori, lokasi, deskripsi } = req.body;
+  if (!nama || !lokasi || !deskripsi) {
+    return res.status(400).json({ error: 'Nama, lokasi, dan deskripsi wajib diisi' });
   }
   const data = await Pengaduan.create({
-    judul,
+    nama,
     kategori,
     lokasi,
     deskripsi,
@@ -88,7 +102,7 @@ app.post('/api/pengaduan', upload.single('foto'), async (req, res) => {
 // Ubah status pengaduan (khusus admin)
 app.patch('/api/pengaduan/:id/status', async (req, res) => {
   if (req.headers['x-admin-key'] !== ADMIN_KEY) {
-    return res.status(401).json({ error: 'Kunci admin salah' });
+    return res.status(401).json({ error: 'Password admin salah' });
   }
   const data = await Pengaduan.findByIdAndUpdate(
     req.params.id,
