@@ -1,0 +1,32 @@
+services:
+  mongo:
+    image: mongo:4.4
+    container_name: pengaduan-mongo
+    restart: always
+    volumes:
+      - mongo_data:/data/db
+
+  api:
+    build: ./api
+    container_name: pengaduan-api
+    restart: always
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/pengaduan
+      - ADMIN_KEY=${ADMIN_KEY:-admin123}
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      - mongo
+
+  frontend:
+    build: ./frontend
+    container_name: pengaduan-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
+  uploads_data:
